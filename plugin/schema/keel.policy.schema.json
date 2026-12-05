@@ -97,7 +97,9 @@
         "node": { "type": ["string", "number"] },
         "install": { "type": ["string", "null"] },
         "postgres": { "type": "boolean" },
-        "phantom": { "enum": ["warn", "fail"] }
+        "phantom": { "enum": ["warn", "fail"] },
+        "walk": { "description": "D24: a session with no memory reaches the task ledger (.scratch/<feature>/00-status.md) from CLAUDE.md in two reads, and docs/INDEX.md stays a pointer table. Default warn.", "enum": ["warn", "fail"], "default": "warn" },
+        "dupes": { "description": "D24: no term is defined (bold at the start of a line) in two of CLAUDE.md, .claude/CLAUDE.md, AGENTS.md, CONTEXT.md, LAWS.md and GLOSSARY.md. Default warn.", "enum": ["warn", "fail"], "default": "warn" }
       }
     },
     "quality": {

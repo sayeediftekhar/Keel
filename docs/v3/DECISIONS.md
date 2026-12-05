@@ -216,3 +216,32 @@ break existing locks. Projects pick up the new step with `keel compile`.
 `auditConfig.ignoreGhsas` / `ignoreCves`, Yarn 4's `npmAuditIgnoreAdvisories`)
 filter advisories before Keel sees them, and they live in files that are not
 governance paths by default. Add those files to `governancePaths`.
+
+## Walk test and one home per fact (2026-12-05)
+
+A review of ICM (`RinDig/icm-architect`, a context-layout method) against Keel
+found that Keel already budgets always-on context (D20a, D20b) and already
+separates stable rules from per-task state (`.scratch/<feature>/`). It does not
+check two things ICM makes testable. First, the *walk test*: an agent with no
+memory must find where it is and where the current task lives from the files
+alone. Second, *one home per fact*: Keel states the rule (DESIGN.md, the
+CONTEXT.md template) but nothing catches a term defined in two files. The
+review that prompted this cites a near-miss where two docs drifted between
+paisa and taka.
+
+| # | Decision | Implication |
+|---|---|---|
+| D24 | **`keel-ci.mjs walk` and `dupes`, warn by default** (`ci.walk`, `ci.dupes`: `warn` \| `fail`), in `.keel/ci/docs.mjs`, compiled into keel-checks after `phantom`. **walk:** from the entry file (`CLAUDE.md`, `.claude/CLAUDE.md` or `AGENTS.md`; it and its `@` imports cost no read), following the Markdown paths each doc names, at least one `.scratch/<feature>/00-status.md` is reached within two reads (Tier 1's authorities table → `CONTEXT.md` → its `Active ledger:` line). `docs/INDEX.md` stays a pointer table: no prose after the table, at most 5 lines of intro, about 30 rows. **dupes:** a term in bold at the start of a line, followed by `:` or a dash (`**Term** — …`, `- **Term**: …`, `1. **Term:** …`), is a definition; one defined in two of `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `CONTEXT.md`, `LAWS.md` and `GLOSSARY.md` is a finding naming both lines. Code fences, HTML comments, Keel's managed blocks, `<placeholder>` terms and a few line labels (`Why`, `Rule`, `Trap`, `Status`, …) are skipped | A fresh `keel init` scaffold passes both (tested). Warn first, like `phantom`: neither rule has run on a real project yet, so a false positive must not turn an upgrading project's CI red. A project that trusts them sets `fail`. A failure is fixed by pointing or moving, never by adding explanation. |
+
+**Not adopted from ICM:** prose gates (Keel's gates are hooks and deny rules),
+a human stop after every step (graduated rigor and away mode instead), ICM as
+orchestration, and per-layer token numbers stricter than D20a's measured
+Tier 1 (300–800 tokens for the entry file would reopen D20a).
+
+**Still open:** run both checks on a real project (Saela first). If neither
+catches anything real there, remove them. Candidates that wait on that run:
+an `INDEX.md` generated from frontmatter, change-impact cards beside the code
+for the L1 router (blast radius as a lookup), and exact input paths in specs.
+The last conflicts with the ticket rule "no stale file paths in tickets"
+(`conventions/tickets-and-context.md`), so it would need that rule changed
+deliberately.

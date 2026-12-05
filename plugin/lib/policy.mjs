@@ -189,6 +189,8 @@ function normalizeCi(ci) {
     install: ci?.install ?? null,
     postgres: Boolean(ci?.postgres),
     phantom: ci?.phantom ?? 'warn',
+    walk: ci?.walk ?? 'warn',
+    dupes: ci?.dupes ?? 'warn',
   };
 }
 
@@ -210,6 +212,7 @@ function workflowValueErrors(raw, oneOf, errs) {
     errs.push('ci.node must be a version like "20"');
   }
   oneOf(raw.budget?.mode, ['warn', 'fail'], 'budget.mode');
+  for (const k of ['phantom', 'walk', 'dupes']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
 }
 
 function qualityErrors(q, oneOf, errs) {
