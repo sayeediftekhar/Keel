@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Keel CI checks. Copied into a project as .keel/ci/keel-ci.mjs by
 // `keel compile`; self-contained (Node built-ins, plus its sibling
-// .keel/ci/limits.mjs and .keel/ci/audit.mjs for the limits and audit checks).
+// .keel/ci/limits.mjs, audit.mjs and docs.mjs for the limits, audit, walk and dupes checks).
 //
 //   node .keel/ci/keel-ci.mjs rigor    PR rigor record must match the diff
 //   node .keel/ci/keel-ci.mjs budget   always-on context stays within budget
 //   node .keel/ci/keel-ci.mjs phantom  docs name only paths that exist
+//   node .keel/ci/keel-ci.mjs walk     a cold session reaches the task ledger in two reads (docs.mjs)
+//   node .keel/ci/keel-ci.mjs dupes    no term is defined in two always-on, law or glossary docs (docs.mjs)
 //   node .keel/ci/keel-ci.mjs secrets  no credential literal in the diff's added lines
 //   node .keel/ci/keel-ci.mjs limits   changed files don't get worse (clean-code ratchet, limits.mjs)
 //   node .keel/ci/keel-ci.mjs audit <pm> dependency audit with the policy's reviewed exceptions (audit.mjs)
@@ -384,7 +386,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   else if (cmd === 'secrets') secrets();
   else if (cmd === 'limits') {
     import('./limits.mjs').then((m) => m.main()).catch((e) => fail(`limits: ${e.message}`));
+  } else if (cmd === 'walk' || cmd === 'dupes') {
+    import('./docs.mjs').then((m) => m.main(cmd, lockPolicy().ci[cmd])).catch((e) => fail(`${cmd}: ${e.message}`));
   } else if (cmd === 'audit') {
     import('./audit.mjs').then((m) => m.main(process.argv[3])).catch((e) => fail(`audit: ${e.message}`));
-  } else { console.log('usage: keel-ci.mjs rigor|budget|phantom|secrets|limits|audit'); process.exit(2); }
+  } else { console.log('usage: keel-ci.mjs rigor|budget|phantom|walk|dupes|secrets|limits|audit'); process.exit(2); }
 }
