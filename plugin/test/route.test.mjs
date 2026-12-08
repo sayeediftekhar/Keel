@@ -39,6 +39,17 @@ test('route: only a HEAVY ledger with G3 approved and not shipped opens it', () 
   assert.equal(gate(edit('lib/money/fees.ts'), ctx([ledger(G3.replace('[x] G3', '[ ] G3'))])), 'route', 'G2 only');
   assert.equal(gate(edit('lib/money/fees.ts'), ctx([ledger(G3.replace('[ ] Ship', '[x] Ship'))])), 'route', 'shipped');
   assert.equal(gate(edit('lib/money/fees.ts'), ctx([ledger(G3, 'FAST')])), 'route', 'not HEAVY');
+  const paused = { ...ledger(G3), text: ledger(G3).text.replace('**Blocked on:** nothing', '**Blocked on:** paused') };
+  assert.equal(gate(edit('lib/money/fees.ts'), ctx([paused])), 'route', 'a parked feature closes it');
+});
+
+test('route: a directory holding surface paths counts, for **/ globs too; the message keeps the path\'s case', () => {
+  const deep = { ...ON, surfaces: { value: ['**/billing/**'] } };
+  for (const cmd of ['rm -r src/billing', 'mv src/billing /tmp/b']) {
+    assert.equal(gate(bash(cmd), ctx([], deep)), 'route', cmd);
+  }
+  assert.equal(gate(bash('rm -r src/other'), ctx([], deep)), null);
+  assert.match(decide(edit('lib/money/Fees.ts'), ctx()).reason, /^lib\/money\/Fees\.ts is on/);
 });
 
 test('route: shell writes are caught; secrets and governance paths are left to their own gates', () => {
