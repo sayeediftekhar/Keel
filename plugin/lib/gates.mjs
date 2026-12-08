@@ -16,6 +16,7 @@
 import { ALLOW } from './gates/common.mjs';
 import { decideBash } from './gates/bash.mjs';
 import { governance } from './gates/governance.mjs';
+import { checkConfig } from './gates/config.mjs';
 import { ledgerEdit } from './gates/ledger.mjs';
 import { secretsWrite, secretsRead } from './gates/secrets.mjs';
 import { decideMcp } from './gates/mcp.mjs';
@@ -40,10 +41,13 @@ export function decide(event, ctx) {
   return ALLOW;
 }
 
-/** File-editing tools: governance first, then secrets, then the feature ledger. The first block wins. */
+/** File-editing tools: governance, check configs, secrets, then the feature ledger. The first block wins. */
 function decideEdit(name, input, cwd, ctx) {
-  const g = governance([input.file_path ?? input.notebook_path], cwd, ctx);
+  const file = [input.file_path ?? input.notebook_path];
+  const g = governance(file, cwd, ctx);
   if (!g.allow) return g;
+  const c = checkConfig(file, cwd, ctx);
+  if (!c.allow) return c;
   const s = secretsWrite(name, input, ctx);
   if (!s.allow) return s;
   return ledgerEdit(name, input, cwd, ctx);

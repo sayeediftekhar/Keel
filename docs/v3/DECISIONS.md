@@ -311,3 +311,21 @@ recompile undid it. D26 makes the trim a policy option. (Written as D24 on
 - *a free-form list of trigger events* — every list but these two either
   re-runs the ladder on unchanged code or skips `keel-rigor` on an event it
   needs; an enum keeps the policy reviewable.
+
+## Checks the agent can't weaken (2026-12-08)
+
+A review of ECC (`affaan-m/ecc`, an agent-harness toolkit) found a guardrail
+Keel lacked: its `config-protection` hook stops an agent editing an existing
+linter or formatter config, because agents loosen a rule to get green instead
+of fixing the code. In Keel the limits ratchet's own config is governed
+(`.keel/ci/**`), but a project's `eslint.config.js` is not, so an agent could
+turn a rule off and still pass `keel-checks`.
+
+| # | Decision | Implication |
+|---|---|---|
+| D27 | **The `check-config` gate.** It blocks Edit/Write/MultiEdit/NotebookEdit and shell writes (redirections, `tee`, `sed -i`, `cp`/`mv` onto, `rm`, `truncate`, `git rm`, …, the governance gate's target parser) on an **existing** file matching `gates.checkConfig.paths`, default: ESLint, Prettier, Biome, Stylelint and Ruff config and ignore files at any depth (ECC's list, with config extensions only, so `eslint.config.notes.md` is not one). Creating a file weakens a check too when it is an **ignore file**, or a config **beside or below one of the same tool** (it overrides it), so both are blocked; a first config for a tool is setup and passes. Symlinks are resolved and case is ignored, as in the governance gate. `gates.checkConfig` (`mode: block \| off`, `paths`) enters the lock **only when set**; absent means on with the default list, so it reaches existing projects on upgrade without changing their locks. `keel doctor` plants an edit, a `sed -i`, a nested override and an ignore file against a root config the project has (allowed twins: a first config for a tool the project doesn't use, and a source edit); with no config there is nothing to prove and no line | The agent fixes the flagged code or asks; the approver changes a config in a PR. Not caught, as with the governance gate: a tree-level delete (`rm -r apps/web`) that takes a config with it, and an interpreter writing the file (`node -e`, `python -c`). Inline disable comments (`// eslint-disable-next-line`) are out of scope: they show in the diff, where review reads them. `tsconfig.json`, `pyproject.toml` and test-runner configs are not on the default list (they hold much more than check rules); a project adds them through `paths`. |
+
+**Rejected:** governing these files (adding them to `governancePaths`): that
+would also block creating a config and route every lint-config change through
+CODEOWNERS; a nudge at the agent is what this needs.
+
