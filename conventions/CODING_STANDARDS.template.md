@@ -35,6 +35,22 @@ function reducer(state: State, action: Action): State {
 }
 ```
 
+## Data and concurrency
+- **No read-then-write on shared rows** in application code: use one atomic statement, a constraint,
+  or `SELECT … FOR UPDATE`. Two requests interleave and one update is lost.
+- **Rules across rows live in the database** (unique, check, foreign key, exclusion), or run under
+  serializable isolation. A check in code races with itself.
+- **Every state-changing handler, consumer and job is safe to repeat:** an operation ID from the
+  caller, stored under a unique constraint in the same transaction. Everything is delivered twice.
+- **No network call inside a database transaction,** and no effect a rollback cannot undo. Send
+  from an outbox row after commit.
+- **Every outbound call has a timeout** and a bounded retry with backoff, and retries only what is
+  safe to repeat. A hung dependency otherwise takes every worker.
+- **One system of record per fact.** Caches, indexes and counters are derived from it by one path;
+  request code never writes the same fact to two stores.
+- **Order and recency come from a database sequence or version column,** never from wall-clock
+  timestamps taken on different machines.
+
 ## Naming
 - Use the terms in `GLOSSARY.md`; a new concept gets a glossary entry first.
 

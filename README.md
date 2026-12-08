@@ -62,7 +62,11 @@ With the plugin installed every skill is namespaced: `/keel:keel-dev`,
 them. Keel also carries builder-stack's architecture layer: the seven-rung
 [Systems Thinking framework](docs/SYSTEMS_THINKING_FRAMEWORK.md), and
 `keel init` scaffolds `docs/ARCHITECTURE.md`, `LAWS.md` and `LEARNINGS.md`
-(D3, applied by D20).
+(D3, applied by D20). Beside it sits Keel's own
+[System Design framework](docs/SYSTEM_DESIGN_FRAMEWORK.md): numbers first, then
+the simplest system shape that meets them, and the questions that keep data
+correct under concurrency, retries and deploys (D25). Both are on-demand
+references; neither loads at session start.
 
 ## Install (in a consuming project)
 

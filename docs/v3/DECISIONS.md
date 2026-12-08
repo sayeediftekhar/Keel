@@ -255,6 +255,63 @@ The last conflicts with the ticket rule "no stale file paths in tickets"
 (`conventions/tickets-and-context.md`), so it would need that rule changed
 deliberately.
 
+## System design framework (2026-12-07)
+
+The seven rungs (D20d) shape the code: boundaries, contracts, coupling. Nothing in Keel asked about
+the shape of the running system or the correctness of its data. No file recorded expected load, so
+"add a cache", "split this into a service" or "put a load balancer in front" had no figure to be
+judged against and no default to fall back on. The spec's *State & schema* and *Failure modes*
+headings (conventions §4) had no questions behind them: nothing asked what happens when two
+requests overlap, when one is sent twice, or when old and new code exchange data mid-deploy.
+
+| # | Decision | Implication |
+|---|---|---|
+| D25 | **`docs/SYSTEM_DESIGN_FRAMEWORK.md`, an on-demand reference authored in Keel.** Numbers first (load figures, percentiles, availability); two ladders with a default and a move-up trigger per rung (app tier A0-A3, data tier D0-D6); one system of record per fact, every other copy derived by one path; protections for read-decide-write, cross-row rules and repeated requests; timeouts, queue bounds and re-runnable jobs; compatibility across a deploy; verification; and a decision line with a revisit trigger. keel-dev loads parts 1-3 and 9 at G1 and parts 4-7 at G2 for HEAVY features, and parts 1-3 before any change that adds a deployable, a datastore, a second copy of data, a queue, a scheduled job or a network hop. `keel init` scaffolds a *System shape* section in `docs/ARCHITECTURE.md`, and the coding-standards template gains seven *Data and concurrency* rules that `mattpocock-skills:code-review` reads on every diff | Nothing is added to always-on context, no skill is added, and the router, `LAWS.md` and the eleven surfaces are unchanged: a shape decision is not a danger surface, so the trigger loads the doc without changing the lane. HEAVY specs gain a few lines under headings they already had. The doc is about 350 lines, so a gate reads only the parts it names. Existing projects get the new template sections only in files `keel init` has not yet scaffolded; add *System shape* and *Data and concurrency* by hand from the templates |
+
+**Sources and what was checked.** Parts 1 to 9 are distilled from Kleppmann, *Designing
+Data-Intensive Applications* (2017), in Keel's own wording, and were checked against the full text.
+The closing *Beyond the book* section (when to split a service, circuit breakers, availability
+targets, estimation) is from general knowledge of six other titles and was not checked against
+them; the doc says so in its heading and a test keeps that label in place.
+
+**Why a doc and not a skill.** A skill's description is paid for in every session, and this
+knowledge is used at two gates. The seven rungs set the precedent (D20d): a reference file, loaded
+by the conductor at the gate that needs it.
+
+**Why prose is not the whole of it.** Quality prompts do not slow erosion (DESIGN.md, the
+SlopCodeBench finding). So every part ends in a *Done when* line that names an artifact a human
+approves at G1 or G2, the load figures and rungs live in a scaffolded file, and the rules that can
+be checked on a diff are in `CODING_STANDARDS.md`, where the review reads them.
+
+**Not adopted:** a twelfth danger surface for system shape (it would make every cache or worker
+HEAVY and would edit the router, `LAWS.md`, the Tier-1 block and the policy code); editing the
+seven-rung doc (it is verbatim from builder-stack); storage-engine internals, consensus algorithms
+and batch join algorithms from the book (the platform decides those).
+
+## keel-checks on code changes only (2026-10-27)
+
+`keel.yml` runs `keel-checks` (install, the ladder, the quality floor: the
+expensive job) on every event `keel-rigor` needs: PR opened, synchronize,
+reopened and **edited**, every review, and every push to a protected branch.
+A PR body edit or an approval re-ran the whole ladder on unchanged code. A
+pilot (tj-web) ran out of GitHub Actions minutes and hand-trimmed `keel.yml`;
+`keel compile` hard-coded `on:`, so `keel doctor` flagged the drift and any
+recompile undid it. D26 makes the trim a policy option. (Written as D24 on
+2026-10-27; renumbered D26 because D24 and D25 were taken while this PR was open.)
+
+| # | Decision | Implication |
+|---|---|---|
+| D26 | **`ci.checksOn`: `all` (default) or `code-changes`.** `all` compiles exactly as before. `code-changes` moves the `keel-checks` job, byte-identical, into `.github/workflows/keel-checks.yml`, triggered only by `pull_request` opened, synchronize, reopened, with its own concurrency group (`keel-checks-<ref>`). `keel.yml` keeps `keel-rigor` on every event it had. `keel-checks.yml` joins the governance paths (deny rule, CODEOWNERS, governance gate) only when split; `keel doctor` checks it as `checks-workflow`, and reports a leftover one as BROKEN when the policy is `all` (`keel compile` notes it too) | The ruleset is unchanged: both required contexts still exist, and a body edit or review leaves the last `keel-checks` result standing. No `keel-checks` on pushes to protected branches in `code-changes` mode: the PR ran it before merge, and a project wanting a main-branch run keeps its own CI there. **No lock churn:** `checksOn` appears in the lock only when `code-changes`. |
+
+**Rejected:**
+- *a job-level `if:` on `keel-checks` in `keel.yml`* — the workflow shares one
+  concurrency group with `cancel-in-progress`, so a body edit would cancel a
+  running `keel-checks`, and the edit's run reports it "skipped", which
+  replaces the real result on the PR (and a skipped required check passes).
+- *a free-form list of trigger events* — every list but these two either
+  re-runs the ladder on unchanged code or skips `keel-rigor` on an event it
+  needs; an enum keeps the policy reviewable.
+
 ## Checks the agent can't weaken (2026-12-08)
 
 A review of ECC (`affaan-m/ecc`, an agent-harness toolkit) found a guardrail

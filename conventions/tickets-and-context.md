@@ -146,9 +146,15 @@ the mitigations and the security pass in 5b has something to check against.
   data crosses from less-trusted to more-trusted (client→server, tenant A→shared,
   external API→us, user input→query).
 **State & schema** — tables/records touched, new vs changed, migration shape
-  (expand→migrate→contract if live rows).
+  (expand→migrate→contract if live rows). Each derived copy (cache, index,
+  replica, counter): source · update path · staleness allowed · rebuild. Each
+  changed format (column, payload, message): old and new code read each
+  other's data; release order.
 **Failure modes** — what breaks if each dependency is slow/down/wrong; the
-  behaviour chosen (fail closed / retry / degrade) and why.
+  behaviour chosen (fail closed / retry / degrade) and why. Per dependency:
+  timeout, retry limit, where work queues and its bound. Per write path: what
+  stops two concurrent requests, or one repeated request, from corrupting
+  state (atomic statement / constraint / row lock / serializable; operation ID).
 **Decisions** — ADR one-liners (context → decision → consequence); durable ones
   go to their home (MEMORY-CONTRACT → *Where a lesson goes*).
 
@@ -168,7 +174,9 @@ blocks the Ship gate.
 ```
 
 FAST work has no spec.md; HEAVY work without §Architecture and §Threat model
-has not reached G2.
+has not reached G2. The questions behind *State & schema* and *Failure modes*
+(why each line is asked, and the default answer) are parts 4-7 of Keel's
+`docs/SYSTEM_DESIGN_FRAMEWORK.md`; open it when writing those two entries.
 
 ## Handoff
 To continue big work across sessions, capture state with Pocock `handoff` (or

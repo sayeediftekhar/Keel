@@ -11,6 +11,7 @@ import {
   init, syncArbiter, ARB_BEGIN, ARB_END, AUTH_BEGIN, AUTH_END, hasArbiter, hasAuthorization,
 } from '../lib/init.mjs';
 import { compile } from '../lib/compile.mjs';
+import { moduleMap } from '../lib/quality.mjs';
 import { doctor } from '../lib/doctor.mjs';
 import { estimateTokens } from '../ci/keel-ci.mjs';
 import { BASE_POLICY, write } from './helpers.mjs';
@@ -184,10 +185,39 @@ test('builder-stack scaffolds: architecture module map, LEARNINGS L1/L2, Iron La
     assert.ok(arch.includes(h), h);
   }
   assert.match(arch, /^\| Module \| Path \| Single job .* \| Stable or volatile \|$/m);
+  assert.match(arch, /^## System shape \(numbers first\)$/m, 'system shape section (D25)');
+  assert.match(arch, /^\| Load figure \| Now \| At 10× \| Source .* \|$/m, 'load figures table');
+  for (const k of ['Targets', 'App tier', 'Data tier', 'System of record', 'Derived copies', 'Revisit when']) {
+    assert.ok(arch.includes(`- **${k}:**`), `System shape asks for ${k}`);
+  }
+  assert.ok(arch.indexOf('## Module map') < arch.indexOf('## System shape'), 'module map comes first');
+  const filled = arch.replace('| <module> | <src/module/**> |', '| Billing | src/billing/** |')
+    .replace('| <stable or volatile> |', '| stable |');
+  assert.deepEqual(moduleMap(filled), [{ name: 'Billing', path: 'src/billing/**', stability: 'stable' }],
+    'the load-figures table is not read as module rows');
+  assert.match(read(dir, 'CODING_STANDARDS.md'), /^## Data and concurrency$/m, 'review-time data rules (D25)');
   const learn = read(dir, 'LEARNINGS.md');
   assert.match(learn, /^## L1 — Green tests aren't working software$/m);
   assert.match(learn, /^## L2 — Confirm facts, don't assume them$/m);
   assert.match(learn, /Truth order: live source > code > prose docs\./);
   assert.match(read(dir, 'LAWS.md'), /^# Iron Laws: Demo$/m);
   assert.match(read(dir, 'docs/INDEX.md'), /^\| Topic \| File \|$/m);
+});
+
+test('the System Design framework ships, fits the limits, and is the doc keel-dev points at (D25)', () => {
+  const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+  const doc = fs.readFileSync(path.join(root, 'docs', 'SYSTEM_DESIGN_FRAMEWORK.md'), 'utf8');
+  const lines = doc.split('\n');
+  assert.ok(lines.length <= 400, `${lines.length} lines (file cap 400)`);
+  assert.deepEqual(lines.filter((l) => l.length > 120), [], 'no line over 120 characters');
+  for (let part = 0; part <= 9; part++) assert.match(doc, new RegExp(`^## Part ${part}: `, 'm'), `Part ${part}`);
+  assert.equal((doc.match(/^- \*\*Done when:\*\*/gm) ?? []).length, 8, 'parts 1-8 each end in a Done when line');
+  assert.match(doc, /^## Beyond the book \(not checked against the sources\)$/m, 'unverified material is labelled');
+  const dev = fs.readFileSync(path.join(root, 'skills', 'keel-dev', 'SKILL.md'), 'utf8');
+  for (const ref of ['docs/SYSTEM_DESIGN_FRAMEWORK.md', 'docs/SYSTEMS_THINKING_FRAMEWORK.md']) {
+    assert.ok(dev.includes(`\`${ref}\``), `keel-dev names ${ref}`);
+    assert.ok(fs.existsSync(path.join(root, ref)), `${ref} exists`);
+  }
+  assert.match(dev, /G1 Align — parts 1-3 and 9/, 'G1 wiring');
+  assert.match(dev, /G2 Spec — parts 4-7/, 'G2 wiring');
 });
