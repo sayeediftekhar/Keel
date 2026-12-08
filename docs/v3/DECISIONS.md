@@ -233,6 +233,15 @@ paisa and taka.
 |---|---|---|
 | D24 | **`keel-ci.mjs walk` and `dupes`, warn by default** (`ci.walk`, `ci.dupes`: `warn` \| `fail`), in `.keel/ci/docs.mjs`, compiled into keel-checks after `phantom`. **walk:** from the entry file (`CLAUDE.md`, `.claude/CLAUDE.md` or `AGENTS.md`; it and its `@` imports cost no read), following the Markdown paths each doc names, at least one `.scratch/<feature>/00-status.md` is reached within two reads (Tier 1's authorities table → `CONTEXT.md` → its `Active ledger:` line). `docs/INDEX.md` stays a pointer table: no prose after the table, at most 5 lines of intro, about 30 rows. **dupes:** a term in bold at the start of a line, followed by `:` or a dash (`**Term** — …`, `- **Term**: …`, `1. **Term:** …`), is a definition; one defined in two of `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `CONTEXT.md`, `LAWS.md` and `GLOSSARY.md` is a finding naming both lines. Code fences, HTML comments, Keel's managed blocks, `<placeholder>` terms and a few line labels (`Why`, `Rule`, `Trap`, `Status`, …) are skipped | A fresh `keel init` scaffold passes both (tested). Warn first, like `phantom`: neither rule has run on a real project yet, so a false positive must not turn an upgrading project's CI red. A project that trusts them sets `fail`. A failure is fixed by pointing or moving, never by adding explanation. |
 
+**Correction (2026-12-08), no lock churn.** As first merged (3.0.0-alpha.5), `normalizePolicy`
+wrote `ci.walk: "warn"` and `ci.dupes: "warn"` into every policy. The lock stores a hash of the
+normalized policy, so every lock compiled before alpha.5 failed `loadLock` ("keel.policy.json
+changed since the lock was built"), and its gates ran in strict fallback mode until someone ran
+`keel compile`, a HEAVY governance PR. Both modes now enter the normalized policy only when the
+project sets them, like D23's `allow` and D26's `checksOn`; `keel-ci.mjs` reads an absent mode as
+`warn`. A test pins the hash `normalizePolicy(BASE_POLICY)` had in alpha.4, so the next default
+that would change every lock fails CI and needs its own decision.
+
 **Not adopted from ICM:** prose gates (Keel's gates are hooks and deny rules),
 a human stop after every step (graduated rigor and away mode instead), ICM as
 orchestration, and per-layer token numbers stricter than D20a's measured
