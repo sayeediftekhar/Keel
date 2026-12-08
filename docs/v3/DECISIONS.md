@@ -254,3 +254,23 @@ for the L1 router (blast radius as a lookup), and exact input paths in specs.
 The last conflicts with the ticket rule "no stale file paths in tickets"
 (`conventions/tickets-and-context.md`), so it would need that rule changed
 deliberately.
+
+
+## Workflows that run untrusted code (2026-12-08)
+
+A review of ECC (`affaan-m/ecc`, an agent-harness toolkit) found a CI check
+Keel lacked: ECC's
+`validate-workflow-security.js` rejects workflows that hand a pull request's
+code or text to a job holding secrets. Keel compiles its own `keel.yml` safely
+(the PR body reaches `keel-rigor` through `env:`), but never looked at a
+project's other workflows, where one `pull_request_target` job can leak every
+secret to a fork.
+
+| # | Decision | Implication |
+|---|---|---|
+| D28 | **`keel-ci.mjs workflows`, warn by default** (`ci.workflows`: `warn` \| `fail`, in the lock only when set), in `.keel/ci/workflows.mjs`, compiled into `keel-rigor` after `dupes`. It reads every `.github/workflows/*.yml` as text and flags, with file and line: **untrusted-checkout**, `pull_request_target` or `workflow_run` with an `actions/checkout` step whose ref is the PR's head (ref, sha, repository) or a `refs/pull/…` ref; **write-all**, `permissions: write-all`; **script-injection**, attacker-controlled event text (issue, PR, discussion, comment and review titles and bodies, `head_ref`, head labels, commit messages and authors, page names) expanded with `${{ }}` inside a `run:` script. Keel's own CI runs it in fail mode (`node plugin/ci/workflows.mjs --mode=fail`) | A finding is fixed by passing the value through `env:` and quoting `"$VAR"`, by using `pull_request`, or by naming the scopes a job needs. Text matching, not a YAML parser: no dependency to install, and the step parser is line-based, so an unusual layout can hide a step (warn first for that reason). Checked clean on Keel's workflow and on ECC's 15. |
+
+**Not adopted from ECC's validator:** its `npm ci --ignore-scripts` and
+`persist-credentials` rules: they are hardening choices with real costs (some
+packages need install scripts), not a leak in themselves.
+

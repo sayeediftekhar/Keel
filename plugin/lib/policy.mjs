@@ -190,7 +190,7 @@ function normalizeCi(ci) {
     postgres: Boolean(ci?.postgres),
     phantom: ci?.phantom ?? 'warn',
     // D24 modes only when set (keel-ci.mjs reads warn), so locks compiled before D24 keep their hash.
-    ...Object.fromEntries(['walk', 'dupes'].filter((k) => ci?.[k] !== undefined).map((k) => [k, ci[k]])),
+    ...Object.fromEntries(['walk', 'dupes', 'workflows'].filter((k) => ci?.[k] !== undefined).map((k) => [k, ci[k]])),
   };
 }
 
@@ -212,7 +212,7 @@ function workflowValueErrors(raw, oneOf, errs) {
     errs.push('ci.node must be a version like "20"');
   }
   oneOf(raw.budget?.mode, ['warn', 'fail'], 'budget.mode');
-  for (const k of ['phantom', 'walk', 'dupes']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
+  for (const k of ['phantom', 'walk', 'dupes', 'workflows']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
 }
 
 function qualityErrors(q, oneOf, errs) {

@@ -1,7 +1,7 @@
 // The quality floor: the checks `keel compile` adds to the keel-checks job after
 // the project's own ladder (D17-D19: audit, secret scan, SAST, architecture) and
 // the clean-code limits ratchet (D20e), plus the files those checks read:
-// .keel/ci/limits.mjs, .keel/ci/audit.mjs, .keel/ci/docs.mjs, .keel/ci/eslint.limits.mjs and
+// .keel/ci/limits.mjs, audit.mjs, docs.mjs, workflows.mjs, .keel/ci/eslint.limits.mjs and
 // .keel/ci/modules.json.
 
 import fs from 'node:fs';
@@ -19,6 +19,8 @@ export const AUDIT_SRC = path.join(HERE, '..', 'ci', 'audit.mjs');
 export const AUDIT_DST = '.keel/ci/audit.mjs';
 export const DOCS_SRC = path.join(HERE, '..', 'ci', 'docs.mjs');
 export const DOCS_DST = '.keel/ci/docs.mjs';
+export const WORKFLOWS_SRC = path.join(HERE, '..', 'ci', 'workflows.mjs');
+export const WORKFLOWS_DST = '.keel/ci/workflows.mjs';
 export const ESLINT_LIMITS = '.keel/ci/eslint.limits.mjs';
 export const MODULES = '.keel/ci/modules.json';
 
@@ -312,6 +314,7 @@ export function qualityFiles(projectDir, policy) {
     [LIMITS_DST]: fs.readFileSync(LIMITS_SRC, 'utf8'),
     [AUDIT_DST]: fs.readFileSync(AUDIT_SRC, 'utf8'),
     [DOCS_DST]: fs.readFileSync(DOCS_SRC, 'utf8'),
+    [WORKFLOWS_DST]: fs.readFileSync(WORKFLOWS_SRC, 'utf8'),
   };
   if (exists(projectDir, 'package.json')) files[ESLINT_LIMITS] = eslintLimitsConfig(policy.quality.limits);
   const map = readModuleMap(projectDir);
