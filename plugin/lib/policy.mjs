@@ -7,7 +7,7 @@ import { allowErrors } from '../ci/audit.mjs';
 
 export const POLICY_FILE = 'keel.policy.json';
 export const LOCK_FILE = '.keel/policy.lock.json';
-export const KEEL_VERSION = '3.0.0-alpha.4';
+export const KEEL_VERSION = '3.0.0-alpha.5';
 
 const DEFAULT_GOVERNANCE = [
   'keel.policy.json',
@@ -130,9 +130,7 @@ function gateErrors(g, oneOf, errs) {
 
 /** backPressure names real checks; github names a repository. */
 function checkErrors(raw, errs) {
-  if (raw.backPressure !== undefined && !strArr(raw.backPressure)) {
-    errs.push('backPressure must be an array of check names');
-  }
+  if (raw.backPressure !== undefined && !strArr(raw.backPressure)) errs.push('backPressure must be an array of check names');
   for (const name of raw.backPressure ?? []) {
     if (!isStr(raw.checks?.[name])) errs.push(`backPressure lists "${name}" but checks.${name} has no command`);
   }
@@ -192,6 +190,7 @@ function normalizeCi(ci) {
     install: ci?.install ?? null,
     postgres: Boolean(ci?.postgres),
     phantom: ci?.phantom ?? 'warn',
+    walk: ci?.walk ?? 'warn', dupes: ci?.dupes ?? 'warn',
     ...(ci?.checksOn === 'code-changes' ? { checksOn: 'code-changes' } : {}), // only when set: locks keep their hash
   };
 }
@@ -215,6 +214,7 @@ function workflowValueErrors(raw, oneOf, errs) {
   }
   oneOf(raw.ci?.checksOn, ['all', 'code-changes'], 'ci.checksOn');
   oneOf(raw.budget?.mode, ['warn', 'fail'], 'budget.mode');
+  for (const k of ['phantom', 'walk', 'dupes']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
 }
 
 function qualityErrors(q, oneOf, errs) {

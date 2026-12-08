@@ -55,8 +55,10 @@ environment, what got deferred and where.
    - always-on context (`CLAUDE.md` + its `@` imports) — `budget.alwaysOnTokens`
      in `keel.policy.json`. Run `node .keel/ci/keel-ci.mjs budget` and quote its
      output; the number is a labeled estimate unless measured with a tokenizer.
-5. **Run the guards.** `keel-ci.mjs budget` and `phantom` (no doc names a path
-   that doesn't exist), plus any project check that covers the docs.
+5. **Run the guards.** `keel-ci.mjs budget`, `phantom` (no doc names a path
+   that doesn't exist), `walk` (a session with no memory reaches the active
+   ledger in two reads; `docs/INDEX.md` stays a pointer table) and `dupes` (no
+   term defined in two files), plus any project check that covers the docs.
 6. **Never summarize a record to shrink it.** This is re-filing, not
    rewriting: move verbatim. Unsure whether a line is live? Keep it and flag it.
 

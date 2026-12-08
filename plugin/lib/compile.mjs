@@ -231,6 +231,10 @@ function renderWorkflow(policy, checks) {
         run: node ${CI_SCRIPT_DST} budget
       - name: docs name only things that exist
         run: node ${CI_SCRIPT_DST} phantom
+      - name: a session with no memory finds the task in two reads
+        run: node ${CI_SCRIPT_DST} walk
+      - name: one home per fact
+        run: node ${CI_SCRIPT_DST} dupes
 `;
 }
 
