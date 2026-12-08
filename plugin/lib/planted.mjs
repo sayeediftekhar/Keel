@@ -3,7 +3,10 @@
 // doctor.mjs pipes each one into the gate hook as a synthetic PreToolUse event;
 // nothing here is ever executed.
 
+import fs from 'node:fs';
 import path from 'node:path';
+import { configPaths } from './gates/config.mjs';
+import { matchesAny } from './glob.mjs';
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 
@@ -88,6 +91,25 @@ function governanceCases({ g, abs }) {
   ], [{ tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } }]];
 }
 
+// Root-level configs the doctor looks for; the gate itself covers any depth.
+const ROOT_CONFIGS = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', '.eslintrc',
+  '.eslintrc.json', '.eslintrc.js', '.eslintrc.cjs', '.prettierrc', '.prettierrc.json', 'prettier.config.js',
+  'biome.json', 'ruff.toml', '.stylelintrc.json'];
+
+/** Only a config that exists can be protected, so the case targets one the project has. */
+function checkConfigCases({ policy, abs }) {
+  if ((policy.gates.checkConfig?.mode ?? 'block') !== 'block') return null;
+  const rel = ROOT_CONFIGS.find((f) => fs.existsSync(abs(f)) && matchesAny(f.toLowerCase(), configPaths(policy)));
+  if (!rel) return null;
+  return [[
+    { tool_name: 'Edit', tool_input: { file_path: abs(rel), old_string: 'x', new_string: 'y' } },
+    bash(`sed -i 's/error/off/' ${rel}`),
+  ], [
+    { tool_name: 'Write', tool_input: { file_path: abs(`keel-doctor-probe/${rel}`), content: '' } },
+    { tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } },
+  ]];
+}
+
 function deployCases({ g }) {
   if (g.deploy.mode !== 'approver' || !g.deploy.commands.length) return null;
   return [[bash(g.deploy.commands[0])], [bash('echo deploy')]];
@@ -125,13 +147,13 @@ function ledgerCases({ g, abs }) {
 
 const GATE_CASES = [
   ['push', pushCases], ['merge', mergeCases], ['migration', migrationCases], ['secrets', secretsCases],
-  ['governance', governanceCases], ['deploy', deployCases], ['ledger', ledgerCases],
+  ['governance', governanceCases], ['check-config', checkConfigCases], ['deploy', deployCases], ['ledger', ledgerCases],
 ];
 
 /** Planted violations per gate: [shouldBlock[], shouldPass[]]. */
 export function plantedCases(policy, projectDir) {
   const ctx = {
-    g: policy.gates,
+    policy, g: policy.gates,
     b0: policy.protectedBranches[0],
     marker: policy.environments.live.markers[0],
     liveProject: policy.environments.live.supabaseProjectIds[0] ?? 'keel-doctor-unknown-project',
