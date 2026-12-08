@@ -36,7 +36,7 @@ const isLedgerPath = (rel, ctx) => rel !== null && base(rel) === LEDGER_FILE
 const isGateExempt = (rel, ctx) => rel === null || rel.startsWith(`${ledgerDir(ctx)}/`)
   || /\.(md|markdown)$/i.test(rel);
 
-function checkedGates(text) {
+export function checkedGates(text) {
   const out = new Set();
   for (const m of String(text ?? '').matchAll(GATE_LINE)) out.add(m[1]);
   return out;

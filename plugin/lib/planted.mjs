@@ -3,7 +3,11 @@
 // doctor.mjs pipes each one into the gate hook as a synthetic PreToolUse event;
 // nothing here is ever executed.
 
+import fs from 'node:fs';
 import path from 'node:path';
+import { CONFIG_FILES, configPaths } from './gates/config.mjs';
+import { openHeavyPlan } from './gates/route.mjs';
+import { matchesAny } from './glob.mjs';
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 
@@ -88,6 +92,59 @@ function governanceCases({ g, abs }) {
   ], [{ tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } }]];
 }
 
+// Root-level configs the doctor looks for (ignore files aside); the gate itself covers any depth.
+const ROOT_CONFIGS = Object.values(CONFIG_FILES).flat().filter((n) => !n.endsWith('ignore'));
+
+/** Only a config that exists can be protected, so the case targets one the project has. */
+function checkConfigCases({ policy, abs }) {
+  if ((policy.gates.checkConfig?.mode ?? 'block') !== 'block') return null;
+  const globs = configPaths(policy).map((g) => g.toLowerCase());
+  const covered = (f) => matchesAny(f.toLowerCase(), globs);
+  const rel = ROOT_CONFIGS.find((f) => fs.existsSync(abs(f)) && covered(f));
+  if (!rel) return null;
+  const tool = Object.values(CONFIG_FILES).find((names) => names.includes(rel));
+  const ignore = tool.find((n) => n.endsWith('ignore'));
+  // A first config for a tool the project doesn't configure yet is setup, so it passes.
+  const fresh = Object.values(CONFIG_FILES).find((names) => names.every((n) => !fs.existsSync(abs(n))))?.[0];
+  return [[
+    { tool_name: 'Edit', tool_input: { file_path: abs(rel), old_string: 'x', new_string: 'y' } },
+    bash(`sed -i 's/error/off/' ${rel}`),
+    { tool_name: 'Write', tool_input: { file_path: abs(`keel-doctor-probe/${rel}`), content: '' } },
+    ...(ignore && covered(ignore) ? [bash(`echo 'src/**' > ${ignore}`)] : []),
+  ], [
+    ...(fresh && covered(fresh)
+      ? [{ tool_name: 'Write', tool_input: { file_path: abs(`keel-doctor-probe/${fresh}`), content: '' } }] : []),
+    { tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } },
+  ]];
+}
+
+/** A probe path under the first surface glob with a literal directory (secrets aside), or null. */
+function surfaceProbe(surfaces) {
+  for (const [name, globs] of Object.entries(surfaces ?? {})) {
+    if (name === 'secrets') continue;
+    const dir = globs.map((gl) => gl.split('*')[0]).find((p) => p.endsWith('/') && p.length > 1);
+    if (dir) return `${dir}keel-doctor-probe.ts`;
+  }
+  return null;
+}
+
+/** While a HEAVY plan is open the gate rightly lets surface edits through, so there is nothing to prove. */
+function routeCases({ policy, abs }) {
+  if (policy.gates.route?.mode !== 'block') return null;
+  const probe = surfaceProbe(policy.surfaces);
+  const dir = abs(policy.gates.ledger.dir);
+  const read = (f) => {
+    try { return fs.readFileSync(path.join(dir, f, '00-status.md'), 'utf8'); } catch { return ''; }
+  };
+  let names = []; try { names = fs.readdirSync(dir); } catch { /* no ledgers */ }
+  const open = names.some((f) => openHeavyPlan(read(f)));
+  if (!probe || open) return null;
+  return [[
+    { tool_name: 'Edit', tool_input: { file_path: abs(probe), old_string: 'x', new_string: 'y' } },
+    bash(`echo x > ${probe}`),
+  ], [{ tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } }]];
+}
+
 function deployCases({ g }) {
   if (g.deploy.mode !== 'approver' || !g.deploy.commands.length) return null;
   return [[bash(g.deploy.commands[0])], [bash('echo deploy')]];
@@ -125,13 +182,14 @@ function ledgerCases({ g, abs }) {
 
 const GATE_CASES = [
   ['push', pushCases], ['merge', mergeCases], ['migration', migrationCases], ['secrets', secretsCases],
-  ['governance', governanceCases], ['deploy', deployCases], ['ledger', ledgerCases],
+  ['governance', governanceCases], ['check-config', checkConfigCases], ['route', routeCases],
+  ['deploy', deployCases], ['ledger', ledgerCases],
 ];
 
 /** Planted violations per gate: [shouldBlock[], shouldPass[]]. */
 export function plantedCases(policy, projectDir) {
   const ctx = {
-    g: policy.gates,
+    policy, g: policy.gates,
     b0: policy.protectedBranches[0],
     marker: policy.environments.live.markers[0],
     liveProject: policy.environments.live.supabaseProjectIds[0] ?? 'keel-doctor-unknown-project',

@@ -83,7 +83,10 @@ model-invoked `keel-v2` skill, loaded before a HEAVY call, a plan or a review.
 The `doc-sync` skill drains `CONTEXT.md` and `LEARNINGS.md` at task end and
 before a long session's window degrades. Fill `docs/ARCHITECTURE.md` with the
 seven rungs (`docs/SYSTEMS_THINKING_FRAMEWORK.md` in the plugin) when the
-project's shape is known: its module map also drives CI's boundary rule. Grill first, then fill `DESIGN.md` and `CONTEXT.md`
+project's shape is known: its module map also drives CI's boundary rule. Its *System shape*
+section (load figures, app-tier and data-tier rung, system of record, revisit trigger) is filled at
+G1 from `docs/SYSTEM_DESIGN_FRAMEWORK.md` in the plugin; a step above one deployable and one
+database needs a figure behind it. Grill first, then fill `DESIGN.md` and `CONTEXT.md`
 as in [RECIPES.md](../../RECIPES.md). The lanes need no install: they are
 `/keel:keel-dev`, `/keel:keel-design`, …; each lane's upstreams are still
 opt-in (`./install.sh <lane>` from the plugin directory prints the pinned
@@ -106,6 +109,7 @@ names the approver:
 | `migrations.dirs` | where migrations live |
 | `backPressure` + `checks` | the checks CI must pass, in order, e.g. `typecheck`, `lint`, `unit`, `build` |
 | `ci.postgres` | `true` if tests need a Postgres service in CI |
+| `ci.checksOn` | `"code-changes"` to run `keel-checks` only when a PR's code changes (its own `keel-checks.yml`), not on body edits, reviews or pushes to a protected branch; saves Actions minutes. Default `"all"` (D26) |
 | `ci.walk`, `ci.dupes`, `ci.workflows` | `"fail"` to make a doc-structure finding (D24) or an unsafe workflow (D28) fail CI. Left out: they warn |
 | `quality` | the quality floor below; the defaults need no edit |
 
@@ -311,6 +315,8 @@ Every block says which gate and what to do instead. The common ones:
 | `[migration] … verified on GitHub, and that failed` | Check network and `gh auth status`; the gate fails closed when it can't see GitHub. |
 | `[secrets] …` | Use a test credential; don't print or read the live one. If it blocked a *write*, the file would have contained a real-looking key: read it from an env var instead and keep the value in `.env.local`. |
 | `[governance] …` | Only the approver changes Keel's files: edit the policy, `keel compile`, PR. |
+| `[route] … Route first: this work is HEAVY` | The task touches a danger surface: start its feature ledger with keel-dev and get G1-G3 approved (`keel approve`). If the path shouldn't be a surface, the approver edits `surfaces` in the policy. |
+| `[check-config] …` | Fix the code the lint or format check flagged. If the config itself is wrong, the approver changes it in a PR. |
 | `[ledger] gate G3 … can only be approved by the human` | Review the spec/tickets, then `keel approve <feature> G3 "<why>"` in your terminal. |
 | `[ledger] … Blocked on: human approval` | Approve the gate (above), or park the feature by setting `**Blocked on:** paused` in its ledger. |
 | `Keel policy problem: … run keel compile` | The policy changed or the lock is missing; recompile and merge. Until then the strictest rules apply. |

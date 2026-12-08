@@ -55,6 +55,7 @@ export const STARTER_POLICY = {
   },
   backPressure: ['typecheck', 'unit', 'build'],
   checks: { typecheck: 'npx tsc --noEmit', unit: 'npm test', build: 'npm run build' },
+  gates: { route: { mode: 'block' } }, // D29: surface paths wait for an approved HEAVY plan
 };
 
 /** Drop every block between a begin marker (by regex) and its end marker; keep everything else. */

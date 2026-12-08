@@ -255,6 +255,80 @@ The last conflicts with the ticket rule "no stale file paths in tickets"
 (`conventions/tickets-and-context.md`), so it would need that rule changed
 deliberately.
 
+## System design framework (2026-12-07)
+
+The seven rungs (D20d) shape the code: boundaries, contracts, coupling. Nothing in Keel asked about
+the shape of the running system or the correctness of its data. No file recorded expected load, so
+"add a cache", "split this into a service" or "put a load balancer in front" had no figure to be
+judged against and no default to fall back on. The spec's *State & schema* and *Failure modes*
+headings (conventions §4) had no questions behind them: nothing asked what happens when two
+requests overlap, when one is sent twice, or when old and new code exchange data mid-deploy.
+
+| # | Decision | Implication |
+|---|---|---|
+| D25 | **`docs/SYSTEM_DESIGN_FRAMEWORK.md`, an on-demand reference authored in Keel.** Numbers first (load figures, percentiles, availability); two ladders with a default and a move-up trigger per rung (app tier A0-A3, data tier D0-D6); one system of record per fact, every other copy derived by one path; protections for read-decide-write, cross-row rules and repeated requests; timeouts, queue bounds and re-runnable jobs; compatibility across a deploy; verification; and a decision line with a revisit trigger. keel-dev loads parts 1-3 and 9 at G1 and parts 4-7 at G2 for HEAVY features, and parts 1-3 before any change that adds a deployable, a datastore, a second copy of data, a queue, a scheduled job or a network hop. `keel init` scaffolds a *System shape* section in `docs/ARCHITECTURE.md`, and the coding-standards template gains seven *Data and concurrency* rules that `mattpocock-skills:code-review` reads on every diff | Nothing is added to always-on context, no skill is added, and the router, `LAWS.md` and the eleven surfaces are unchanged: a shape decision is not a danger surface, so the trigger loads the doc without changing the lane. HEAVY specs gain a few lines under headings they already had. The doc is about 350 lines, so a gate reads only the parts it names. Existing projects get the new template sections only in files `keel init` has not yet scaffolded; add *System shape* and *Data and concurrency* by hand from the templates |
+
+**Sources and what was checked.** Parts 1 to 9 are distilled from Kleppmann, *Designing
+Data-Intensive Applications* (2017), in Keel's own wording, and were checked against the full text.
+The closing *Beyond the book* section (when to split a service, circuit breakers, availability
+targets, estimation) is from general knowledge of six other titles and was not checked against
+them; the doc says so in its heading and a test keeps that label in place.
+
+**Why a doc and not a skill.** A skill's description is paid for in every session, and this
+knowledge is used at two gates. The seven rungs set the precedent (D20d): a reference file, loaded
+by the conductor at the gate that needs it.
+
+**Why prose is not the whole of it.** Quality prompts do not slow erosion (DESIGN.md, the
+SlopCodeBench finding). So every part ends in a *Done when* line that names an artifact a human
+approves at G1 or G2, the load figures and rungs live in a scaffolded file, and the rules that can
+be checked on a diff are in `CODING_STANDARDS.md`, where the review reads them.
+
+**Not adopted:** a twelfth danger surface for system shape (it would make every cache or worker
+HEAVY and would edit the router, `LAWS.md`, the Tier-1 block and the policy code); editing the
+seven-rung doc (it is verbatim from builder-stack); storage-engine internals, consensus algorithms
+and batch join algorithms from the book (the platform decides those).
+
+## keel-checks on code changes only (2026-10-27)
+
+`keel.yml` runs `keel-checks` (install, the ladder, the quality floor: the
+expensive job) on every event `keel-rigor` needs: PR opened, synchronize,
+reopened and **edited**, every review, and every push to a protected branch.
+A PR body edit or an approval re-ran the whole ladder on unchanged code. A
+pilot (tj-web) ran out of GitHub Actions minutes and hand-trimmed `keel.yml`;
+`keel compile` hard-coded `on:`, so `keel doctor` flagged the drift and any
+recompile undid it. D26 makes the trim a policy option. (Written as D24 on
+2026-10-27; renumbered D26 because D24 and D25 were taken while this PR was open.)
+
+| # | Decision | Implication |
+|---|---|---|
+| D26 | **`ci.checksOn`: `all` (default) or `code-changes`.** `all` compiles exactly as before. `code-changes` moves the `keel-checks` job, byte-identical, into `.github/workflows/keel-checks.yml`, triggered only by `pull_request` opened, synchronize, reopened, with its own concurrency group (`keel-checks-<ref>`). `keel.yml` keeps `keel-rigor` on every event it had. `keel-checks.yml` joins the governance paths (deny rule, CODEOWNERS, governance gate) only when split; `keel doctor` checks it as `checks-workflow`, and reports a leftover one as BROKEN when the policy is `all` (`keel compile` notes it too) | The ruleset is unchanged: both required contexts still exist, and a body edit or review leaves the last `keel-checks` result standing. No `keel-checks` on pushes to protected branches in `code-changes` mode: the PR ran it before merge, and a project wanting a main-branch run keeps its own CI there. **No lock churn:** `checksOn` appears in the lock only when `code-changes`. |
+
+**Rejected:**
+- *a job-level `if:` on `keel-checks` in `keel.yml`* — the workflow shares one
+  concurrency group with `cancel-in-progress`, so a body edit would cancel a
+  running `keel-checks`, and the edit's run reports it "skipped", which
+  replaces the real result on the PR (and a skipped required check passes).
+- *a free-form list of trigger events* — every list but these two either
+  re-runs the ladder on unchanged code or skips `keel-rigor` on an event it
+  needs; an enum keeps the policy reviewable.
+
+## Checks the agent can't weaken (2026-12-08)
+
+A review of ECC (`affaan-m/ecc`, an agent-harness toolkit) found a guardrail
+Keel lacked: its `config-protection` hook stops an agent editing an existing
+linter or formatter config, because agents loosen a rule to get green instead
+of fixing the code. In Keel the limits ratchet's own config is governed
+(`.keel/ci/**`), but a project's `eslint.config.js` is not, so an agent could
+turn a rule off and still pass `keel-checks`.
+
+| # | Decision | Implication |
+|---|---|---|
+| D27 | **The `check-config` gate.** It blocks Edit/Write/MultiEdit/NotebookEdit and shell writes (redirections, `tee`, `sed -i`, `cp`/`mv` onto, `rm`, `truncate`, `git rm`, …, the governance gate's target parser) on an **existing** file matching `gates.checkConfig.paths`, default: ESLint, Prettier, Biome, Stylelint and Ruff config and ignore files at any depth (ECC's list, with config extensions only, so `eslint.config.notes.md` is not one). Creating a file weakens a check too when it is an **ignore file**, or a config **beside or below one of the same tool** (it overrides it), so both are blocked; a first config for a tool is setup and passes. Symlinks are resolved and case is ignored, as in the governance gate. `gates.checkConfig` (`mode: block \| off`, `paths`) enters the lock **only when set**; absent means on with the default list, so it reaches existing projects on upgrade without changing their locks. `keel doctor` plants an edit, a `sed -i`, a nested override and an ignore file against a root config the project has (allowed twins: a first config for a tool the project doesn't use, and a source edit); with no config there is nothing to prove and no line | The agent fixes the flagged code or asks; the approver changes a config in a PR. Not caught, as with the governance gate: a tree-level delete (`rm -r apps/web`) that takes a config with it, and an interpreter writing the file (`node -e`, `python -c`). Inline disable comments (`// eslint-disable-next-line`) are out of scope: they show in the diff, where review reads them. `tsconfig.json`, `pyproject.toml` and test-runner configs are not on the default list (they hold much more than check rules); a project adds them through `paths`. |
+
+**Rejected:** governing these files (adding them to `governancePaths`): that
+would also block creating a config and route every lint-config change through
+CODEOWNERS; a nudge at the agent is what this needs.
+
 
 ## Workflows that run untrusted code (2026-12-08)
 
@@ -273,4 +347,17 @@ secret to a fork.
 **Not adopted from ECC's validator:** its `npm ci --ignore-scripts` and
 `persist-credentials` rules: they are hardening choices with real costs (some
 packages need install scripts), not a leak in themselves.
+
+## Surface tripwire (2026-12-08)
+
+A design note (`docs/v3/FACT-GATE.md`) weighed an ECC-style fact gate on danger
+paths and recommended against it: ECC's own pilot measured no outcome change at
+about 45% more turns, and Keel's G1/G2 and verify-fact already demand those
+facts on HEAVY work. What Keel lacked was early detection of **mis-routed**
+work: a session that called a task FAST, or never routed it, editing
+`lib/money/**` was caught only at the PR, by `keel-rigor`.
+
+| # | Decision | Implication |
+|---|---|---|
+| D29 | **The `route` gate.** With `gates.route.mode: "block"`, Edit/Write/MultiEdit/NotebookEdit and shell writes (the governance gate's target parser; a directory holding surface paths counts) to a path under `policy.surfaces` are blocked until some feature ledger under `gates.ledger.dir` says `**Rigor:** HEAVY` with `G3` checked and `Ship` not. The `secrets` surface is left to the secrets gate. The agent can't open the gate itself: the ledger gate already blocks it from checking a gate box, so only the approver's `keel approve` does. **Off unless set**; `keel init` writes `"gates": { "route": { "mode": "block" } }` into new policies; the setting enters the lock only when present (`plugin/lib/gates/optional.mjs` now holds both D27's and D29's optional gates). `keel doctor` plants an edit and a redirect under the first surface directory, with a source edit as the allowed twin, and skips the case while a HEAVY plan is open (the gate rightly lets it through then) | Existing projects see no change until the approver adds the setting. With it on, surface code waits for an approved plan, which keel-v2 §2 already requires; FAST work never touches surface paths, so it pays nothing. Any open approved HEAVY plan opens every surface path, not only that feature's: ledgers don't record which paths a feature owns. A dropped feature must be parked (`**Blocked on:** paused`) or shipped, or its ledger keeps surface paths open; a parked ledger closes them. If the ledger gate is turned off, the agent could write its own approved ledger, so the two are meant to run together. Not seen, as with the governance and ledger gates: an interpreter writing a ledger or a surface file (`node -e`, `python -c`), and MCP file-writing tools. The secrets exclusion is by the surface key `secrets`. |
 

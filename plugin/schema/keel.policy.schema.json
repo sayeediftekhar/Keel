@@ -74,6 +74,14 @@
         },
         "secrets": { "type": "object", "additionalProperties": false, "properties": { "mode": { "enum": ["block", "off"] } } },
         "governance": { "type": "object", "additionalProperties": false, "properties": { "mode": { "enum": ["block", "off"] } } },
+        "checkConfig": {
+          "description": "D27: the agent can't edit, overwrite, move or delete an existing lint or format config (creating one is allowed). Absent: on, with the default list (ESLint, Prettier, Biome, Stylelint, Ruff config and ignore files).",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "mode": { "enum": ["block", "off"], "default": "block" },
+            "paths": { "description": "Replaces the default list: globs, matched at any depth with **/.", "type": "array", "items": { "type": "string" } }
+          }
+        },
         "ledger": {
           "description": "Feature ledgers (<dir>/<feature>/00-status.md, Keel conventions §3). block: an agent cannot check a gate box (G1/G2/G3/Ship) and cannot write product code while a HEAVY ledger says 'Blocked on: human approval'. The human flips gates with `keel approve`.",
           "type": "object", "additionalProperties": false,
@@ -98,6 +106,10 @@
         "install": { "type": ["string", "null"] },
         "postgres": { "type": "boolean" },
         "phantom": { "enum": ["warn", "fail"] },
+        "checksOn": {
+          "description": "When keel-checks runs. all: in keel.yml with keel-rigor, on every PR event, review and push to a protected branch. code-changes: in its own .github/workflows/keel-checks.yml, only when a PR is opened, synchronized or reopened; keel-rigor keeps every event (a body edit or review re-runs only keel-rigor). Saves Actions minutes.",
+          "enum": ["all", "code-changes"], "default": "all"
+        },
         "walk": { "description": "D24: a session with no memory reaches the task ledger (.scratch/<feature>/00-status.md) from CLAUDE.md in two reads, and docs/INDEX.md stays a pointer table. Default warn.", "enum": ["warn", "fail"], "default": "warn" },
         "workflows": { "description": "D28: flag .github/workflows that check out PR code under pull_request_target or workflow_run, grant permissions: write-all, or expand untrusted event text inside run:. Default warn.", "enum": ["warn", "fail"], "default": "warn" },
         "dupes": { "description": "D24: no term is defined (bold at the start of a line) in two of CLAUDE.md, .claude/CLAUDE.md, AGENTS.md, CONTEXT.md, LAWS.md and GLOSSARY.md. Default warn.", "enum": ["warn", "fail"], "default": "warn" }

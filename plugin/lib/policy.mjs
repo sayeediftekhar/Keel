@@ -4,10 +4,12 @@ import path from 'node:path';
 import { objectSha } from './hash.mjs';
 import { normalizeLimits, LIMIT_DEFAULTS } from '../ci/limits.mjs';
 import { allowErrors } from '../ci/audit.mjs';
+import { normalizeOptionalGates, optionalGateErrors } from './gates/optional.mjs';
+import { normalizeCi, ciErrors } from './policy-ci.mjs';
 
 export const POLICY_FILE = 'keel.policy.json';
 export const LOCK_FILE = '.keel/policy.lock.json';
-export const KEEL_VERSION = '3.0.0-alpha.5';
+export const KEEL_VERSION = '3.0.0-alpha.6';
 
 const DEFAULT_GOVERNANCE = [
   'keel.policy.json',
@@ -22,6 +24,9 @@ const DEFAULT_GOVERNANCE = [
   '~/.claude/settings.local.json',
   '~/.claude/keel/projects.json',
 ];
+const governancePaths = (raw) => [...new Set([...DEFAULT_GOVERNANCE, // + keel-checks.yml when compiled (ci.checksOn)
+  ...(raw.ci?.checksOn === 'code-changes' ? ['.github/workflows/keel-checks.yml'] : []),
+  ...(raw.governancePaths ?? [])])];
 
 const DEFAULT_DEPLOY = [
   'vercel --prod', 'vercel deploy --prod', 'netlify deploy --prod',
@@ -67,7 +72,7 @@ export function normalizePolicy(raw) {
     defaultBranch,
     protectedBranches: raw.protectedBranches ?? [defaultBranch],
     surfaces: raw.surfaces ?? {},
-    governancePaths: [...new Set([...DEFAULT_GOVERNANCE, ...(raw.governancePaths ?? [])])],
+    governancePaths: governancePaths(raw),
     environments: normalizeEnvironments(raw.environments),
     migrations: {
       dirs: raw.migrations?.dirs ?? ['supabase/migrations', 'prisma/migrations', 'migrations', 'db/migrations'],
@@ -91,6 +96,7 @@ function policyErrors(raw) {
   gateErrors(raw.gates ?? {}, oneOf, errs);
   checkErrors(raw, errs);
   workflowValueErrors(raw, oneOf, errs);
+  ciErrors(raw.ci, oneOf, errs);
   qualityErrors(raw.quality, oneOf, errs);
   return errs;
 }
@@ -116,6 +122,7 @@ function gateErrors(g, oneOf, errs) {
   oneOf(g.migration?.live, ['batch-authorized', 'deny', 'allow'], 'gates.migration.live');
   oneOf(g.migration?.liveSql, ['read-only', 'deny', 'allow'], 'gates.migration.liveSql');
   oneOf(g.deploy?.mode, ['approver', 'off'], 'gates.deploy.mode');
+  optionalGateErrors(g, oneOf, errs);
   for (const k of ['push', 'secrets', 'governance', 'ledger']) oneOf(g[k]?.mode, ['block', 'off'], `gates.${k}.mode`);
   if (g.ledger?.dir !== undefined && !/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(g.ledger.dir)) {
     errs.push('gates.ledger.dir must be a relative directory like ".scratch"');
@@ -167,6 +174,7 @@ function normalizeGates(g) {
     // Feature ledgers (.scratch/<feature>/00-status.md): gate boxes are human-only,
     // and no product code while a HEAVY feature waits at a gate.
     ledger: { mode: g.ledger?.mode ?? 'block', dir: g.ledger?.dir ?? '.scratch' },
+    ...normalizeOptionalGates(g), // check-config (D27), route (D29): only when set
   };
 }
 
@@ -183,20 +191,8 @@ function normalizeMigrationGate(m) {
   };
 }
 
-function normalizeCi(ci) {
-  return {
-    node: String(ci?.node ?? '20'),
-    install: ci?.install ?? null,
-    postgres: Boolean(ci?.postgres),
-    phantom: ci?.phantom ?? 'warn',
-    // D24 modes only when set (keel-ci.mjs reads warn), so locks compiled before D24 keep their hash.
-    ...Object.fromEntries(['walk', 'dupes', 'workflows'].filter((k) => ci?.[k] !== undefined).map((k) => [k, ci[k]])),
-  };
-}
-
 /** Values compiled into the workflow and the CI checks: safe characters, known modes. */
 function workflowValueErrors(raw, oneOf, errs) {
-  // These end up in generated YAML; keep them to safe characters.
   for (const b of raw.protectedBranches ?? []) {
     if (!/^[A-Za-z0-9._/-]+$/.test(b)) {
       errs.push(`protectedBranches: "${b}" has characters Keel won't put in a workflow file`);
@@ -208,11 +204,7 @@ function workflowValueErrors(raw, oneOf, errs) {
   for (const n of raw.backPressure ?? []) {
     if (!/^[A-Za-z0-9_-]+$/.test(n)) errs.push(`backPressure: "${n}" must be letters, digits, - or _`);
   }
-  if (raw.ci?.node !== undefined && !/^[0-9]+(\.[0-9x]+)*$/.test(String(raw.ci.node))) {
-    errs.push('ci.node must be a version like "20"');
-  }
   oneOf(raw.budget?.mode, ['warn', 'fail'], 'budget.mode');
-  for (const k of ['phantom', 'walk', 'dupes', 'workflows']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
 }
 
 function qualityErrors(q, oneOf, errs) {
