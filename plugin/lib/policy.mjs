@@ -189,8 +189,8 @@ function normalizeCi(ci) {
     install: ci?.install ?? null,
     postgres: Boolean(ci?.postgres),
     phantom: ci?.phantom ?? 'warn',
-    walk: ci?.walk ?? 'warn',
-    dupes: ci?.dupes ?? 'warn',
+    // D24 modes only when set (keel-ci.mjs reads warn), so locks compiled before D24 keep their hash.
+    ...Object.fromEntries(['walk', 'dupes'].filter((k) => ci?.[k] !== undefined).map((k) => [k, ci[k]])),
   };
 }
 

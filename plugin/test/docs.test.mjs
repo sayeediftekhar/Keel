@@ -11,7 +11,8 @@ import {
 } from '../ci/docs.mjs';
 import { workflowYaml } from '../lib/compile.mjs';
 import { init } from '../lib/init.mjs';
-import { normalizePolicy } from '../lib/policy.mjs';
+import { normalizePolicy, loadLock } from '../lib/policy.mjs';
+import { objectSha } from '../lib/hash.mjs';
 import { qualityFiles } from '../lib/quality.mjs';
 import { BASE_POLICY, makeRepo, write } from './helpers.mjs';
 
@@ -100,12 +101,32 @@ test('walk and dupes: a fresh `keel init` scaffold passes both', () => {
   assert.equal(walkReach(read).reads.get('CONTEXT.md'), 1, 'the Tier-1 authorities table routes to CONTEXT.md');
 });
 
-test('policy: ci.walk and ci.dupes default to warn and accept only warn | fail', () => {
+test('policy: ci.walk and ci.dupes enter the lock only when set, accept only warn | fail', () => {
   const p = normalizePolicy(BASE_POLICY);
-  assert.equal(p.ci.walk, 'warn');
-  assert.equal(p.ci.dupes, 'warn');
+  assert.ok(!('walk' in p.ci) && !('dupes' in p.ci), 'unset: absent, so keel-ci.mjs reads warn');
   assert.equal(normalizePolicy({ ...BASE_POLICY, ci: { dupes: 'fail' } }).ci.dupes, 'fail');
+  assert.equal(normalizePolicy({ ...BASE_POLICY, ci: { walk: 'warn' } }).ci.walk, 'warn');
   assert.throws(() => normalizePolicy({ ...BASE_POLICY, ci: { walk: 'block' } }), /ci\.walk must be one of warn, fail/);
+});
+
+// alpha.5 wrote ci.walk/ci.dupes defaults into every normalized policy, so every lock compiled
+// before it failed loadLock ("changed since the lock was built") and its gates ran in strict
+// fallback mode until a recompile. A new default must not change an existing lock's hash.
+const ALPHA4_BASE_SHA = '23d7bf20be7f7864d24646d5bf0b808180f56a84495e03e459deccbafcf452ee';
+
+test('no lock churn: BASE_POLICY normalizes to the hash 3.0.0-alpha.4 recorded', () => {
+  assert.equal(objectSha(normalizePolicy(BASE_POLICY)), ALPHA4_BASE_SHA,
+    'a change that alters every lock needs a decision, a migration note and a new constant here');
+});
+
+test('no lock churn: a lock built before D24 still loads, so its gates keep the project policy', () => {
+  const { dir } = makeRepo();
+  const lockPath = path.join(dir, '.keel/policy.lock.json');
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  for (const k of ['walk', 'dupes']) delete lock.policy.ci[k];
+  lock.policySha256 = objectSha(lock.policy);
+  fs.writeFileSync(lockPath, JSON.stringify(lock));
+  assert.equal(loadLock(dir).state, 'ok');
 });
 
 test('compile: the workflow runs walk and dupes, and docs.mjs ships beside keel-ci.mjs', () => {
