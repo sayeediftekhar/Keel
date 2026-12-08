@@ -5,7 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { configPaths } from './gates/config.mjs';
+import { CONFIG_FILES, configPaths } from './gates/config.mjs';
 import { matchesAny } from './glob.mjs';
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
@@ -91,21 +91,28 @@ function governanceCases({ g, abs }) {
   ], [{ tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } }]];
 }
 
-// Root-level configs the doctor looks for; the gate itself covers any depth.
-const ROOT_CONFIGS = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', '.eslintrc',
-  '.eslintrc.json', '.eslintrc.js', '.eslintrc.cjs', '.prettierrc', '.prettierrc.json', 'prettier.config.js',
-  'biome.json', 'ruff.toml', '.stylelintrc.json'];
+// Root-level configs the doctor looks for (ignore files aside); the gate itself covers any depth.
+const ROOT_CONFIGS = Object.values(CONFIG_FILES).flat().filter((n) => !n.endsWith('ignore'));
 
 /** Only a config that exists can be protected, so the case targets one the project has. */
 function checkConfigCases({ policy, abs }) {
   if ((policy.gates.checkConfig?.mode ?? 'block') !== 'block') return null;
-  const rel = ROOT_CONFIGS.find((f) => fs.existsSync(abs(f)) && matchesAny(f.toLowerCase(), configPaths(policy)));
+  const globs = configPaths(policy).map((g) => g.toLowerCase());
+  const covered = (f) => matchesAny(f.toLowerCase(), globs);
+  const rel = ROOT_CONFIGS.find((f) => fs.existsSync(abs(f)) && covered(f));
   if (!rel) return null;
+  const tool = Object.values(CONFIG_FILES).find((names) => names.includes(rel));
+  const ignore = tool.find((n) => n.endsWith('ignore'));
+  // A first config for a tool the project doesn't configure yet is setup, so it passes.
+  const fresh = Object.values(CONFIG_FILES).find((names) => names.every((n) => !fs.existsSync(abs(n))))?.[0];
   return [[
     { tool_name: 'Edit', tool_input: { file_path: abs(rel), old_string: 'x', new_string: 'y' } },
     bash(`sed -i 's/error/off/' ${rel}`),
-  ], [
     { tool_name: 'Write', tool_input: { file_path: abs(`keel-doctor-probe/${rel}`), content: '' } },
+    ...(ignore && covered(ignore) ? [bash(`echo 'src/**' > ${ignore}`)] : []),
+  ], [
+    ...(fresh && covered(fresh)
+      ? [{ tool_name: 'Write', tool_input: { file_path: abs(`keel-doctor-probe/${fresh}`), content: '' } }] : []),
     { tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } },
   ]];
 }
