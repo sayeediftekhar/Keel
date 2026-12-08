@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILES, configPaths } from './gates/config.mjs';
+import { openHeavyPlan } from './gates/route.mjs';
 import { matchesAny } from './glob.mjs';
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
@@ -117,6 +118,33 @@ function checkConfigCases({ policy, abs }) {
   ]];
 }
 
+/** A probe path under the first surface glob with a literal directory (secrets aside), or null. */
+function surfaceProbe(surfaces) {
+  for (const [name, globs] of Object.entries(surfaces ?? {})) {
+    if (name === 'secrets') continue;
+    const dir = globs.map((gl) => gl.split('*')[0]).find((p) => p.endsWith('/') && p.length > 1);
+    if (dir) return `${dir}keel-doctor-probe.ts`;
+  }
+  return null;
+}
+
+/** While a HEAVY plan is open the gate rightly lets surface edits through, so there is nothing to prove. */
+function routeCases({ policy, abs }) {
+  if (policy.gates.route?.mode !== 'block') return null;
+  const probe = surfaceProbe(policy.surfaces);
+  const dir = abs(policy.gates.ledger.dir);
+  const read = (f) => {
+    try { return fs.readFileSync(path.join(dir, f, '00-status.md'), 'utf8'); } catch { return ''; }
+  };
+  let names = []; try { names = fs.readdirSync(dir); } catch { /* no ledgers */ }
+  const open = names.some((f) => openHeavyPlan(read(f)));
+  if (!probe || open) return null;
+  return [[
+    { tool_name: 'Edit', tool_input: { file_path: abs(probe), old_string: 'x', new_string: 'y' } },
+    bash(`echo x > ${probe}`),
+  ], [{ tool_name: 'Edit', tool_input: { file_path: abs('src/keel-doctor-probe.ts') } }]];
+}
+
 function deployCases({ g }) {
   if (g.deploy.mode !== 'approver' || !g.deploy.commands.length) return null;
   return [[bash(g.deploy.commands[0])], [bash('echo deploy')]];
@@ -154,7 +182,8 @@ function ledgerCases({ g, abs }) {
 
 const GATE_CASES = [
   ['push', pushCases], ['merge', mergeCases], ['migration', migrationCases], ['secrets', secretsCases],
-  ['governance', governanceCases], ['check-config', checkConfigCases], ['deploy', deployCases], ['ledger', ledgerCases],
+  ['governance', governanceCases], ['check-config', checkConfigCases], ['route', routeCases],
+  ['deploy', deployCases], ['ledger', ledgerCases],
 ];
 
 /** Planted violations per gate: [shouldBlock[], shouldPass[]]. */

@@ -29,19 +29,6 @@ export const CONFIG_DEFAULTS = [...TOOL_OF.keys()].map((n) => `**/${n}`);
 export const configPaths = (policy) => policy.gates.checkConfig?.paths ?? CONFIG_DEFAULTS;
 const configMode = (policy) => policy.gates.checkConfig?.mode ?? 'block';
 
-/** gates.checkConfig as given, only when set, so existing locks keep their hash. */
-export const normalizeCheckConfig = (c) => (c === undefined ? {} : { checkConfig: { ...c } });
-
-export function checkConfigErrors(c, oneOf, errs) {
-  if (c === undefined) return;
-  if (!c || typeof c !== 'object' || Array.isArray(c)) { errs.push('gates.checkConfig must be an object'); return; }
-  for (const k of Object.keys(c)) if (k !== 'mode' && k !== 'paths') errs.push(`unknown key "gates.checkConfig.${k}"`);
-  oneOf(c.mode, ['block', 'off'], 'gates.checkConfig.mode');
-  if (c.paths !== undefined && !(Array.isArray(c.paths) && c.paths.every((x) => typeof x === 'string' && x))) {
-    errs.push('gates.checkConfig.paths must be an array of path globs');
-  }
-}
-
 /** Does `rel` (project-relative) exist? Unknown counts as yes: fail closed. */
 const exists = (ctx, rel) => safe(() => ctx.env.readFile(path.join(ctx.projectDir, rel)), undefined) !== null;
 
