@@ -83,7 +83,10 @@ model-invoked `keel-v2` skill, loaded before a HEAVY call, a plan or a review.
 The `doc-sync` skill drains `CONTEXT.md` and `LEARNINGS.md` at task end and
 before a long session's window degrades. Fill `docs/ARCHITECTURE.md` with the
 seven rungs (`docs/SYSTEMS_THINKING_FRAMEWORK.md` in the plugin) when the
-project's shape is known: its module map also drives CI's boundary rule. Grill first, then fill `DESIGN.md` and `CONTEXT.md`
+project's shape is known: its module map also drives CI's boundary rule. Its *System shape*
+section (load figures, app-tier and data-tier rung, system of record, revisit trigger) is filled at
+G1 from `docs/SYSTEM_DESIGN_FRAMEWORK.md` in the plugin; a step above one deployable and one
+database needs a figure behind it. Grill first, then fill `DESIGN.md` and `CONTEXT.md`
 as in [RECIPES.md](../../RECIPES.md). The lanes need no install: they are
 `/keel:keel-dev`, `/keel:keel-design`, …; each lane's upstreams are still
 opt-in (`./install.sh <lane>` from the plugin directory prints the pinned

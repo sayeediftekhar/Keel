@@ -7,7 +7,7 @@ import { allowErrors } from '../ci/audit.mjs';
 
 export const POLICY_FILE = 'keel.policy.json';
 export const LOCK_FILE = '.keel/policy.lock.json';
-export const KEEL_VERSION = '3.0.0-alpha.5';
+export const KEEL_VERSION = '3.0.0-alpha.6';
 
 const DEFAULT_GOVERNANCE = [
   'keel.policy.json',
@@ -193,9 +193,9 @@ function normalizeCi(ci) {
     node: String(ci?.node ?? '20'),
     install: ci?.install ?? null,
     postgres: Boolean(ci?.postgres),
-    phantom: ci?.phantom ?? 'warn',
-    walk: ci?.walk ?? 'warn', dupes: ci?.dupes ?? 'warn',
-    ...(ci?.checksOn === 'code-changes' ? { checksOn: 'code-changes' } : {}), // only when set: locks keep their hash
+    phantom: ci?.phantom ?? 'warn', // the rest only when set, so older locks keep their hash (D24, D26)
+    ...Object.fromEntries(['walk', 'dupes'].filter((k) => ci?.[k] !== undefined).map((k) => [k, ci[k]])),
+    ...(ci?.checksOn === 'code-changes' ? { checksOn: 'code-changes' } : {}),
   };
 }
 
