@@ -4,7 +4,7 @@ import path from 'node:path';
 import { objectSha } from './hash.mjs';
 import { normalizeLimits, LIMIT_DEFAULTS } from '../ci/limits.mjs';
 import { allowErrors } from '../ci/audit.mjs';
-import { normalizeCheckConfig, checkConfigErrors } from './gates/config.mjs';
+import { normalizeOptionalGates, optionalGateErrors } from './gates/optional.mjs';
 
 export const POLICY_FILE = 'keel.policy.json';
 export const LOCK_FILE = '.keel/policy.lock.json';
@@ -117,7 +117,7 @@ function gateErrors(g, oneOf, errs) {
   oneOf(g.migration?.live, ['batch-authorized', 'deny', 'allow'], 'gates.migration.live');
   oneOf(g.migration?.liveSql, ['read-only', 'deny', 'allow'], 'gates.migration.liveSql');
   oneOf(g.deploy?.mode, ['approver', 'off'], 'gates.deploy.mode');
-  checkConfigErrors(g.checkConfig, oneOf, errs);
+  optionalGateErrors(g, oneOf, errs);
   for (const k of ['push', 'secrets', 'governance', 'ledger']) oneOf(g[k]?.mode, ['block', 'off'], `gates.${k}.mode`);
   if (g.ledger?.dir !== undefined && !/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(g.ledger.dir)) {
     errs.push('gates.ledger.dir must be a relative directory like ".scratch"');
@@ -169,7 +169,7 @@ function normalizeGates(g) {
     // Feature ledgers (.scratch/<feature>/00-status.md): gate boxes are human-only,
     // and no product code while a HEAVY feature waits at a gate.
     ledger: { mode: g.ledger?.mode ?? 'block', dir: g.ledger?.dir ?? '.scratch' },
-    ...normalizeCheckConfig(g.checkConfig), // D27: absent means on with the default list
+    ...normalizeOptionalGates(g), // check-config (D27), route (D29): only when set
   };
 }
 

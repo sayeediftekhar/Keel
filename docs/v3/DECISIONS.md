@@ -272,3 +272,16 @@ turn a rule off and still pass `keel-checks`.
 would also block creating a config and route every lint-config change through
 CODEOWNERS; a nudge at the agent is what this needs.
 
+## Surface tripwire (2026-12-08)
+
+A design note (`docs/v3/FACT-GATE.md`) weighed an ECC-style fact gate on danger
+paths and recommended against it: ECC's own pilot measured no outcome change at
+about 45% more turns, and Keel's G1/G2 and verify-fact already demand those
+facts on HEAVY work. What Keel lacked was early detection of **mis-routed**
+work: a session that called a task FAST, or never routed it, editing
+`lib/money/**` was caught only at the PR, by `keel-rigor`.
+
+| # | Decision | Implication |
+|---|---|---|
+| D29 | **The `route` gate.** With `gates.route.mode: "block"`, Edit/Write/MultiEdit/NotebookEdit and shell writes (the governance gate's target parser; a directory holding surface paths counts) to a path under `policy.surfaces` are blocked until some feature ledger under `gates.ledger.dir` says `**Rigor:** HEAVY` with `G3` checked and `Ship` not. The `secrets` surface is left to the secrets gate. The agent can't open the gate itself: the ledger gate already blocks it from checking a gate box, so only the approver's `keel approve` does. **Off unless set**; `keel init` writes `"gates": { "route": { "mode": "block" } }` into new policies; the setting enters the lock only when present (`plugin/lib/gates/optional.mjs` now holds both D27's and D29's optional gates). `keel doctor` plants an edit and a redirect under the first surface directory, with a source edit as the allowed twin, and skips the case while a HEAVY plan is open (the gate rightly lets it through then) | Existing projects see no change until the approver adds the setting. With it on, surface code waits for an approved plan, which keel-v2 §2 already requires; FAST work never touches surface paths, so it pays nothing. Any open approved HEAVY plan opens every surface path, not only that feature's: ledgers don't record which paths a feature owns. If the ledger gate is turned off, the agent could write its own approved ledger, so the two are meant to run together. |
+

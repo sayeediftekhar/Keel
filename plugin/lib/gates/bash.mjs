@@ -6,6 +6,7 @@ import { parseCommands, base } from '../shell.mjs';
 import { ALLOW, block, expandHome, safe } from './common.mjs';
 import { governanceBash } from './governance.mjs';
 import { checkConfigBash } from './config.mjs';
+import { routeBash } from './route.mjs';
 import { ledgerBash } from './ledger.mjs';
 import { secretsBash } from './secrets.mjs';
 import { migrationBash } from './migration.mjs';
@@ -30,9 +31,9 @@ export function decideBash(command, startCwd, ctx) {
       if (to && to !== '-') cwd = path.resolve(cwd, expandHome(to));
       continue;
     }
-    const d = governanceBash(cmd, cwd, ctx) ?? checkConfigBash(cmd, cwd, ctx) ?? ledgerBash(cmd, cwd, ctx)
-      ?? secretsBash(cmd, ctx) ?? migrationBash(cmd, ctx) ?? pushBash(cmd, cwd, ctx) ?? mergeBash(cmd, ctx)
-      ?? deployBash(cmd, ctx) ?? dynamicBash(cmd);
+    const d = governanceBash(cmd, cwd, ctx) ?? checkConfigBash(cmd, cwd, ctx) ?? routeBash(cmd, cwd, ctx)
+      ?? ledgerBash(cmd, cwd, ctx) ?? secretsBash(cmd, ctx) ?? migrationBash(cmd, ctx)
+      ?? pushBash(cmd, cwd, ctx) ?? mergeBash(cmd, ctx) ?? deployBash(cmd, ctx) ?? dynamicBash(cmd);
     if (d) return d;
   }
   return ALLOW;
