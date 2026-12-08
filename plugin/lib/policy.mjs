@@ -22,6 +22,9 @@ const DEFAULT_GOVERNANCE = [
   '~/.claude/settings.local.json',
   '~/.claude/keel/projects.json',
 ];
+const governancePaths = (raw) => [...new Set([...DEFAULT_GOVERNANCE, // + keel-checks.yml when compiled (ci.checksOn)
+  ...(raw.ci?.checksOn === 'code-changes' ? ['.github/workflows/keel-checks.yml'] : []),
+  ...(raw.governancePaths ?? [])])];
 
 const DEFAULT_DEPLOY = [
   'vercel --prod', 'vercel deploy --prod', 'netlify deploy --prod',
@@ -67,7 +70,7 @@ export function normalizePolicy(raw) {
     defaultBranch,
     protectedBranches: raw.protectedBranches ?? [defaultBranch],
     surfaces: raw.surfaces ?? {},
-    governancePaths: [...new Set([...DEFAULT_GOVERNANCE, ...(raw.governancePaths ?? [])])],
+    governancePaths: governancePaths(raw),
     environments: normalizeEnvironments(raw.environments),
     migrations: {
       dirs: raw.migrations?.dirs ?? ['supabase/migrations', 'prisma/migrations', 'migrations', 'db/migrations'],
@@ -91,6 +94,8 @@ function policyErrors(raw) {
   gateErrors(raw.gates ?? {}, oneOf, errs);
   checkErrors(raw, errs);
   workflowValueErrors(raw, oneOf, errs);
+  oneOf(raw.ci?.checksOn, ['all', 'code-changes'], 'ci.checksOn');
+  for (const k of ['phantom', 'walk', 'dupes']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
   qualityErrors(raw.quality, oneOf, errs);
   return errs;
 }
@@ -188,15 +193,14 @@ function normalizeCi(ci) {
     node: String(ci?.node ?? '20'),
     install: ci?.install ?? null,
     postgres: Boolean(ci?.postgres),
-    phantom: ci?.phantom ?? 'warn',
-    // D24 modes only when set (keel-ci.mjs reads warn), so locks compiled before D24 keep their hash.
+    phantom: ci?.phantom ?? 'warn', // the rest only when set, so older locks keep their hash (D24, D26)
     ...Object.fromEntries(['walk', 'dupes'].filter((k) => ci?.[k] !== undefined).map((k) => [k, ci[k]])),
+    ...(ci?.checksOn === 'code-changes' ? { checksOn: 'code-changes' } : {}),
   };
 }
 
 /** Values compiled into the workflow and the CI checks: safe characters, known modes. */
 function workflowValueErrors(raw, oneOf, errs) {
-  // These end up in generated YAML; keep them to safe characters.
   for (const b of raw.protectedBranches ?? []) {
     if (!/^[A-Za-z0-9._/-]+$/.test(b)) {
       errs.push(`protectedBranches: "${b}" has characters Keel won't put in a workflow file`);
@@ -212,7 +216,6 @@ function workflowValueErrors(raw, oneOf, errs) {
     errs.push('ci.node must be a version like "20"');
   }
   oneOf(raw.budget?.mode, ['warn', 'fail'], 'budget.mode');
-  for (const k of ['phantom', 'walk', 'dupes']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
 }
 
 function qualityErrors(q, oneOf, errs) {
