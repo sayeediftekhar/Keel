@@ -254,3 +254,37 @@ for the L1 router (blast radius as a lookup), and exact input paths in specs.
 The last conflicts with the ticket rule "no stale file paths in tickets"
 (`conventions/tickets-and-context.md`), so it would need that rule changed
 deliberately.
+
+## System design framework (2026-12-07)
+
+The seven rungs (D20d) shape the code: boundaries, contracts, coupling. Nothing in Keel asked about
+the shape of the running system or the correctness of its data. No file recorded expected load, so
+"add a cache", "split this into a service" or "put a load balancer in front" had no figure to be
+judged against and no default to fall back on. The spec's *State & schema* and *Failure modes*
+headings (conventions §4) had no questions behind them: nothing asked what happens when two
+requests overlap, when one is sent twice, or when old and new code exchange data mid-deploy.
+
+| # | Decision | Implication |
+|---|---|---|
+| D25 | **`docs/SYSTEM_DESIGN_FRAMEWORK.md`, an on-demand reference authored in Keel.** Numbers first (load figures, percentiles, availability); two ladders with a default and a move-up trigger per rung (app tier A0-A3, data tier D0-D6); one system of record per fact, every other copy derived by one path; protections for read-decide-write, cross-row rules and repeated requests; timeouts, queue bounds and re-runnable jobs; compatibility across a deploy; verification; and a decision line with a revisit trigger. keel-dev loads parts 1-3 and 9 at G1 and parts 4-7 at G2 for HEAVY features, and parts 1-3 before any change that adds a deployable, a datastore, a second copy of data, a queue, a scheduled job or a network hop. `keel init` scaffolds a *System shape* section in `docs/ARCHITECTURE.md`, and the coding-standards template gains seven *Data and concurrency* rules that `mattpocock-skills:code-review` reads on every diff | Nothing is added to always-on context, no skill is added, and the router, `LAWS.md` and the eleven surfaces are unchanged: a shape decision is not a danger surface, so the trigger loads the doc without changing the lane. HEAVY specs gain a few lines under headings they already had. The doc is about 350 lines, so a gate reads only the parts it names. Existing projects get the new template sections only in files `keel init` has not yet scaffolded; add *System shape* and *Data and concurrency* by hand from the templates |
+
+**Sources and what was checked.** Parts 1 to 9 are distilled from Kleppmann, *Designing
+Data-Intensive Applications* (2017), in Keel's own wording, and were checked against the full text.
+The closing *Beyond the book* section (when to split a service, circuit breakers, availability
+targets, estimation) is from general knowledge of six other titles and was not checked against
+them; the doc says so in its heading and a test keeps that label in place.
+
+**Why a doc and not a skill.** A skill's description is paid for in every session, and this
+knowledge is used at two gates. The seven rungs set the precedent (D20d): a reference file, loaded
+by the conductor at the gate that needs it.
+
+**Why prose is not the whole of it.** Quality prompts do not slow erosion (DESIGN.md, the
+SlopCodeBench finding). So every part ends in a *Done when* line that names an artifact a human
+approves at G1 or G2, the load figures and rungs live in a scaffolded file, and the rules that can
+be checked on a diff are in `CODING_STANDARDS.md`, where the review reads them.
+
+**Not adopted:** a twelfth danger surface for system shape (it would make every cache or worker
+HEAVY and would edit the router, `LAWS.md`, the Tier-1 block and the policy code); editing the
+seven-rung doc (it is verbatim from builder-stack); storage-engine internals, consensus algorithms
+and batch join algorithms from the book (the platform decides those).
+

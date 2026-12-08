@@ -111,6 +111,24 @@ not before. The project's applied answers live in `docs/ARCHITECTURE.md`.
   Any new commit-blocking invariant goes to `LAWS.md` with its two layers.
 - Rung 6 (Feedback) runs at Ship and retro; rung 7's slice order is G3's ticket order.
 
+**System shape and data correctness come from `docs/SYSTEM_DESIGN_FRAMEWORK.md`** (beside the rungs
+in the plugin directory; on demand, and only the parts a gate names). It asks for numbers first and
+gives every decision a default and a trigger. The project's answers live in `docs/ARCHITECTURE.md`
+→ *System shape* and in the feature's `spec.md`.
+- **G1 Align — parts 1-3 and 9:** the load figures, the app-tier and data-tier rung, and the trigger
+  and figure for any step above the default, as rows in *System shape*, approved with G1. A step up
+  with no figure behind it is an `Open decisions` entry for the human, never a guess.
+- **G2 Spec — parts 4-7:** each derived copy (source, update path, staleness, rebuild), each write
+  path's protection against concurrent and repeated requests, each dependency's timeout and queue
+  bound, and old/new compatibility for every changed format, under the existing §Architecture
+  headings (conventions §4).
+- **Ship — part 8:** the metric per load figure is Ship line 5; restore and reconciliation checks
+  become *Maintain* jobs.
+- **Outside G1/G2:** load parts 1-3 before any change that adds a deployable, a datastore, a second
+  copy of data (cache, replica, search index), a queue, a scheduled job or a network hop, and to
+  answer a shape question ("should we split this out?"). Record the rung and its trigger in *System
+  shape* and in one line of the PR body. This does not change the lane; keel-v2's scan decides that.
+
 How keel-v2's HEAVY rules map onto these gates: §2.1 route-first is the
 `Rigor:` line at the top of the ledger; §2.2 plan-before-code is satisfied by
 G3 (approved tickets), not by a separate per-ticket plan round-trip; §2.4
