@@ -111,6 +111,7 @@
           "enum": ["all", "code-changes"], "default": "all"
         },
         "walk": { "description": "D24: a session with no memory reaches the task ledger (.scratch/<feature>/00-status.md) from CLAUDE.md in two reads, and docs/INDEX.md stays a pointer table. Default warn.", "enum": ["warn", "fail"], "default": "warn" },
+        "workflows": { "description": "D28: flag .github/workflows that check out PR code under pull_request_target or workflow_run, grant permissions: write-all, or expand untrusted event text inside run:. Default warn.", "enum": ["warn", "fail"], "default": "warn" },
         "dupes": { "description": "D24: no term is defined (bold at the start of a line) in two of CLAUDE.md, .claude/CLAUDE.md, AGENTS.md, CONTEXT.md, LAWS.md and GLOSSARY.md. Default warn.", "enum": ["warn", "fail"], "default": "warn" }
       }
     },

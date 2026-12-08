@@ -74,6 +74,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node plugin/ci/keel-ci.mjs limits --mode=fail
 
+      - name: Workflow security (D28, fail mode) — no untrusted PR code or text runs with write access
+        run: node plugin/ci/workflows.mjs --mode=fail
+
       - name: Plugin tests
         run: node --test plugin/test/*.test.mjs
 

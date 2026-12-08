@@ -235,6 +235,8 @@ function renderWorkflow(policy, checks) {
         run: node ${CI_SCRIPT_DST} walk
       - name: one home per fact
         run: node ${CI_SCRIPT_DST} dupes
+      - name: workflows don't run untrusted PR code or text with write access
+        run: node ${CI_SCRIPT_DST} workflows
 `;
 }
 
