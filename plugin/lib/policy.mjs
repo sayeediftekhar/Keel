@@ -94,6 +94,8 @@ function policyErrors(raw) {
   gateErrors(raw.gates ?? {}, oneOf, errs);
   checkErrors(raw, errs);
   workflowValueErrors(raw, oneOf, errs);
+  oneOf(raw.ci?.checksOn, ['all', 'code-changes'], 'ci.checksOn');
+  for (const k of ['phantom', 'walk', 'dupes']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
   qualityErrors(raw.quality, oneOf, errs);
   return errs;
 }
@@ -130,7 +132,9 @@ function gateErrors(g, oneOf, errs) {
 
 /** backPressure names real checks; github names a repository. */
 function checkErrors(raw, errs) {
-  if (raw.backPressure !== undefined && !strArr(raw.backPressure)) errs.push('backPressure must be an array of check names');
+  if (raw.backPressure !== undefined && !strArr(raw.backPressure)) {
+    errs.push('backPressure must be an array of check names');
+  }
   for (const name of raw.backPressure ?? []) {
     if (!isStr(raw.checks?.[name])) errs.push(`backPressure lists "${name}" but checks.${name} has no command`);
   }
@@ -197,7 +201,6 @@ function normalizeCi(ci) {
 
 /** Values compiled into the workflow and the CI checks: safe characters, known modes. */
 function workflowValueErrors(raw, oneOf, errs) {
-  // These end up in generated YAML; keep them to safe characters.
   for (const b of raw.protectedBranches ?? []) {
     if (!/^[A-Za-z0-9._/-]+$/.test(b)) {
       errs.push(`protectedBranches: "${b}" has characters Keel won't put in a workflow file`);
@@ -212,9 +215,7 @@ function workflowValueErrors(raw, oneOf, errs) {
   if (raw.ci?.node !== undefined && !/^[0-9]+(\.[0-9x]+)*$/.test(String(raw.ci.node))) {
     errs.push('ci.node must be a version like "20"');
   }
-  oneOf(raw.ci?.checksOn, ['all', 'code-changes'], 'ci.checksOn');
   oneOf(raw.budget?.mode, ['warn', 'fail'], 'budget.mode');
-  for (const k of ['phantom', 'walk', 'dupes']) oneOf(raw.ci?.[k], ['warn', 'fail'], `ci.${k}`);
 }
 
 function qualityErrors(q, oneOf, errs) {
